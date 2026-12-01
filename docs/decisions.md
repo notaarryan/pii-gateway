@@ -49,3 +49,16 @@ Short records of the design choices behind the detection model: the context, the
 **Decision:** Use a fixed value (`dummy@example.com`) instead of building one with `"x".repeat(end - start)`.
 **Why:** When `end < start`, `String.repeat` gets a negative count and throws the same `IllegalArgumentException` before the `PiiMatch` constructor runs, so the test would pass even if the offset check were deleted. With a fixed value, the constructor's own check is what throws, because offset checks run before the length check. `example.com` is reserved for examples, so it's never a real address.
 **Alternative rejected:** Building the value from the offsets with the `match(start, end)` helper.
+
+## 9. Detector interface + abstract RegexDetector + EmailDetector
+**Context:** Every PII type needs its own detector. Most can use regex, but names will need NLP (OpenNLP).
+**Decision:** `Detector` interface, abstract `RegexDetector`, final `EmailDetector`.
+**Why:** The `find()` loop is written once in `RegexDetector`, and detectors that don't use regex (like `NameDetector`) can still implement `Detector` with their own implementation of the same `find()` method.
+**Rejected:** Interface only (every regex detector would duplicate the `find()` loop); abstract class only (`NameDetector` would be forced to carry a `Pattern` it never uses).
+**Details**
+- `Pattern` + `PiiType` are passed through the constructor as `private final` fields, so the pattern is compiled once and can never change. Rejected: an abstract `getPattern()` method, which could recompile on every call.
+- The `RegexDetector` constructor is `protected`, because `RegexDetector` is abstract, so only subclasses ever call it.
+- `find()` is `final`, so no subclass can override it and break the contract (ordered by start, never null, throws on null text). A validation hook comes later for Luhn.
+- `find()` returns `List.copyOf`, because the result is unmodifiable: if a later step accidentally removes a match, it throws `UnsupportedOperationException` instead of silently dropping PII that then reaches the AI.
+- `EmailDetector` is `final`, because it does one job and nothing should extend it and change how emails are detected.
+- The TLD quantifier is `{2,}` not `{2,7}`, because with `{2,7}`, `a@b.photography` matched only `a@b.photogr`, leaving `aphy` unmasked. Recall over precision.
