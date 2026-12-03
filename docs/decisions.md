@@ -62,3 +62,13 @@ Short records of the design choices behind the detection model: the context, the
 - `find()` returns `List.copyOf`, because the result is unmodifiable: if a later step accidentally removes a match, it throws `UnsupportedOperationException` instead of silently dropping PII that then reaches the AI.
 - `EmailDetector` is `final`, because it does one job and nothing should extend it and change how emails are detected.
 - The TLD quantifier is `{2,}` not `{2,7}`, because with `{2,7}`, `a@b.photography` matched only `a@b.photogr`, leaving `aphy` unmasked. Recall over precision.
+
+## 10. Phone number detection (NANP)
+
+- **Formats matched:** `519-555-1234`, `(519) 555-1234`, dots/spaces/no separator, and an optional `+1` / `1` prefix. Mixed separators are allowed.
+- **Area code and exchange must start with 2–9**, because real NANP numbers never start with 0 or 1, so this costs no recall and avoids junk matches like card fragments or random IDs.
+- **Digit boundary on both sides** (`(?<!\d)` … `(?!\d)`), because 10 digits inside a 16-digit card would be partly masked and the rest would leak.
+- **Brackets must be balanced.** `(519-555-1234` still matches the 10 digits; only the stray `(` is left out, so nothing leaks.
+- **The match includes the `+1` prefix and brackets**, so the whole number becomes one token.
+- **Not matched:** 7-digit local numbers (too many junk matches; revisit with evaluation data) and extensions (`x22` alone identifies nobody; the match stops before it).
+- **Tradeoff:** loose on separators (recall first: a missed phone is a leak, an extra match only masks something harmless), strict on digit rules.
