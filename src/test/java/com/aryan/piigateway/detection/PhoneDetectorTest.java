@@ -16,7 +16,7 @@ public class PhoneDetectorTest {
 
     @ParameterizedTest(name = "{0}")
     @DisplayName("Correctly matches phone in each supported format")
-    @ValueSource(strings = {"519-555-1234", "(519) 555-1234", "519 555 1234", "519.555.1234", "5195551234", "+1 519-555-1234", "1-519-555-1234"})
+    @ValueSource(strings = {"519-555-1234", "(519) 555-1234", "519 555 1234", "519.555.1234", "5195551234", "+1 519-555-1234", "1-519-555-1234", "+15195551234", "15195551234", "1.519.555.1234"})
     void findsPhoneInEachSupportedFormat(String input) {
         PhoneDetector pd = new PhoneDetector();
         List<PiiMatch> result = pd.find(input);
@@ -69,7 +69,7 @@ public class PhoneDetectorTest {
     @DisplayName("Ignore digits inside longer number")
     void ignoresDigitsInsideLongerNumber() {
         PhoneDetector pd = new PhoneDetector();
-        List<PiiMatch> result = pd.find("4111111111111111");
+        List<PiiMatch> result = pd.find("4012888888881881");
         assertEquals(List.of(), result);
     }
 
@@ -94,5 +94,21 @@ public class PhoneDetectorTest {
     void throwsNullPointerExceptionOnNullText() {
         PhoneDetector pd = new PhoneDetector();
         assertThrows(NullPointerException.class, () -> pd.find(null));
+    }
+
+    @Test
+    @DisplayName("Excludes unclosed bracket from match")
+    void excludesUnclosedBracketFromMatch() {
+        PhoneDetector pd = new PhoneDetector();
+        List<PiiMatch> result = pd.find("(519-555-1234");
+        assertEquals(List.of(match(1, 13, "519-555-1234")), result);
+    }
+
+    @Test
+    @DisplayName("Ignores card number with spaces")
+    void ignoresCardNumberWithSpaces() {
+        PhoneDetector pd = new PhoneDetector();
+        List<PiiMatch> result = pd.find("4012 8888 8888 1881");
+        assertEquals(List.of(), result);
     }
 }
