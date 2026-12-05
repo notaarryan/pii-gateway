@@ -28,9 +28,9 @@ public class LuhnValidatorTest {
         assertThrows(NullPointerException.class, () -> LuhnValidator.isValid(null));
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "[{index}] \"{0}\"")
     @DisplayName("Handles illegal arguments")
-    @ValueSource(strings = {"", "4012-8888", "abc"})
+    @ValueSource(strings = {"", "4012-8888", "abc", "5"})
     void handlesIllegalArguments(String input) {
         assertThrows(IllegalArgumentException.class, () -> LuhnValidator.isValid(input));
     }
