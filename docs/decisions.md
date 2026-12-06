@@ -72,3 +72,38 @@ Short records of the design choices behind the detection model: the context, the
 - **The match includes the `+1` prefix and brackets**, so the whole number becomes one token.
 - **Not matched:** 7-digit local numbers (too many junk matches; revisit with evaluation data) and extensions (`x22` alone identifies nobody; the match stops before it).
 - **Tradeoff:** loose on separators (recall first: a missed phone is a leak, an extra match only masks something harmless), strict on digit rules.
+
+## 11. Extra validation step for card and SIN detectors (2026-12-06)
+
+**Context:** Card and SIN numbers can't be identified by shape alone. Many
+16-digit or 9-digit strings (order IDs, tracking numbers) aren't PII.
+Each regex candidate needs an extra Luhn check before it becomes a match.
+
+**Options considered:**
+- **A. Type-switch inside `RegexDetector.find`** (`if type == CREDIT_CARD || SIN`):
+  the base class has to know its subclasses, and every new detector with a
+  check means editing it. Breaks Open/Closed.
+- **B. Card/SIN override `find`:** duplicates the matching loop (offsets,
+  `PiiMatch` creation) in each subclass; would mean removing `final`.
+- **C1. Validator passed into the constructor (Strategy):** flexible, but
+  no runtime swapping is needed, and Email/Phone constructors would change.
+- **C2. Overridable hook called by the `final find` loop (Template Method):**
+  chosen.
+
+**Decision:** `RegexDetector` has `protected boolean isValid(String candidate)`
+with a default of `true`. `find` stays `final` and calls it on each regex
+candidate. `CardDetector` and `SinDetector` override it: they strip their
+own separators (`[- ]`), then call the static `LuhnValidator.isValid`.
+Email/Phone don't override, so their behaviour is unchanged (their tests
+stayed green).
+
+**Because:** C2 keeps the matching loop in one place and lets a new detector
+add a check without editing the base class ("less coupled").
+
+**Luhn throws on non-digit input instead of returning false, because:**
+____________________________________________
+
+**Consequences:** separator stripping lives in each detector (a shared
+helper can be pulled up if a third detector needs it). Cards are limited to
+16-digit and 15-digit Amex (4-6-5) shapes for now; the full 13–19 range can
+be added if Session-9-style evaluation shows misses.

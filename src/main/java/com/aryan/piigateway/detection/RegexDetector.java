@@ -21,8 +21,14 @@ public abstract class RegexDetector implements Detector {
         Matcher matcher = pattern.matcher(text);
         List<PiiMatch> matches = new ArrayList<>();
         while (matcher.find()) {
-            matches.add(new PiiMatch(type, matcher.start(), matcher.end(), matcher.group()));
+            if (isValid(matcher.group())) {
+                matches.add(new PiiMatch(type, matcher.start(), matcher.end(), matcher.group()));
+            }
         }
         return List.copyOf(matches);
+    }
+
+    protected boolean isValid(String candidate) {
+        return true;
     }
 }
