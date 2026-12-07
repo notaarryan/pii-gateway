@@ -101,9 +101,30 @@ stayed green).
 add a check without editing the base class ("less coupled").
 
 **Luhn throws on non-digit input instead of returning false, because:**
-____________________________________________
+a bug in the separator stripping would make Luhn return false for a real card, so it would silently go to the AI unmasked; throwing makes that bug fail loudly in tests instead (fail closed).
 
 **Consequences:** separator stripping lives in each detector (a shared
 helper can be pulled up if a third detector needs it). Cards are limited to
 16-digit and 15-digit Amex (4-6-5) shapes for now; the full 13–19 range can
 be added if Session-9-style evaluation shows misses.
+
+## 12. Account numbers: keyword-labelled or cheque format only
+
+**Context:** Canadian bank account numbers have no checksum and no fixed length
+(the federal direct deposit form says "various lengths"), so a bare run of digits
+can't be told apart from an order, invoice or tracking number.
+
+**Options:** (A) any 7–12 digit run; (B) digits right after a keyword
+(account, acct, acc, a/c; case-insensitive); (C) the full
+branch-institution-account format (e.g. 12345-001-1234567); or a combination.
+
+**Decision:** B + C, 7–12 digits (the same range Microsoft Purview's built-in
+Canada bank account number detector uses). The keyword sits in a lookbehind, so
+the match value is only the digits. The cheque format masks the whole string,
+because branch + institution + account together identify the account.
+
+**Because:** A would mask every order and tracking number and make the AI useless; B + C cover how people actually share account numbers (labelled in chat, or pasted cheque details), and the evaluator measures what slips through.
+
+**Tradeoff:** a bare, unlabelled account number is missed, and so are misspelled
+keywords outside the listed variants. ACCOUNT_NUMBER recall gets measured by the
+evaluator; fuzzy keyword matching only if the numbers justify it.
