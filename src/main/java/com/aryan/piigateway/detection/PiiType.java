@@ -16,4 +16,19 @@ public enum PiiType {
     public String tokenLabel() {
         return this.tokenLabel;
     }
+
+    private int sensitivity() {
+        return switch (this) {
+            case CREDIT_CARD -> 6;
+            case SIN -> 5;
+            case ACCOUNT_NUMBER -> 4;
+            case PHONE -> 3;
+            case EMAIL -> 2;
+            case PERSON -> 1;
+        };
+    }
+
+    public boolean isMoreSensitiveThan(PiiType other) {
+        return this.sensitivity() > other.sensitivity();
+    }
 }
