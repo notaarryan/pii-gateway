@@ -18,4 +18,13 @@ public class PiiTypeTest {
             assertFalse(label.isBlank(), type.name());
         }
     }
+
+    @Test
+    void ranksTypesBySensitivity() {
+        assertTrue(PiiType.CREDIT_CARD.isMoreSensitiveThan(PiiType.SIN));
+        assertTrue(PiiType.SIN.isMoreSensitiveThan(PiiType.ACCOUNT_NUMBER));
+        assertTrue(PiiType.ACCOUNT_NUMBER.isMoreSensitiveThan(PiiType.PHONE));
+        assertTrue(PiiType.PHONE.isMoreSensitiveThan(PiiType.EMAIL));
+        assertFalse(PiiType.EMAIL.isMoreSensitiveThan(PiiType.EMAIL));
+    }
 }
